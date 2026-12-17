@@ -1,0 +1,14 @@
+{
+  "name": "needs-raspberrypi",
+  "version": "1.0.0",
+  "frameworks": "arduino",
+  "platforms": "*",
+  "dependencies": [
+    {
+      "owner": "bblanchon",
+      "name": "ArduinoJson",
+      "version": "^7.0.0",
+      "platforms": "raspberrypi"
+    }
+  ]
+}

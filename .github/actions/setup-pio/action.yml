@@ -1,0 +1,41 @@
+name: Set up PlatformIO
+description: Python 3.12 and PlatformIO Core, optionally with PlatformIO's package cache.
+
+inputs:
+  platformio-version:
+    description: PlatformIO Core version to install, or "latest".
+    required: false
+    default: "6.1.19"
+  cache:
+    description: >-
+      Name of the cache for ~/.platformio/packages, one per upstream platform
+      since each needs a toolchain of its own. Empty for no cache.
+    required: false
+    default: ""
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-python@v7
+      with:
+        python-version: "3.12"
+
+    - name: Install PlatformIO Core
+      shell: bash
+      env:
+        PIO_VERSION: ${{ inputs.platformio-version }}
+      run: |
+        if [ "$PIO_VERSION" = latest ]; then
+          spec=platformio
+        else
+          spec="platformio==$PIO_VERSION"
+        fi
+        python -m pip install --disable-pip-version-check --quiet "$spec"
+        pio --version
+
+    - name: Cache PlatformIO packages
+      if: inputs.cache != ''
+      uses: actions/cache@v6
+      with:
+        path: ~/.platformio/packages
+        key: pio-${{ runner.os }}-${{ runner.arch }}-${{ inputs.cache }}-${{ hashFiles('upstream/*/platform.json') }}

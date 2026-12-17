@@ -1,0 +1,136 @@
+name: Release
+
+# Pushing a tag vX.Y.Z checks it and drafts a release with its CHANGELOG
+# section as notes, after clean machines on every system have installed the
+# platform from the tag and built every board. The maintainer reviews the draft
+# and publishes it.
+#
+# Pushing a tag vX.Y.Z-rc.N, or starting the workflow by hand for an existing
+# tag, installs and builds the same way and drafts nothing.
+
+on:
+  push:
+    tags:
+      - "v[0-9]+.[0-9]+.[0-9]+"
+      - "v[0-9]+.[0-9]+.[0-9]+-rc.[0-9]+"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing tag to check, e.g. v1.0.0
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ inputs.tag || github.ref_name }}
+  cancel-in-progress: false
+
+env:
+  TAG: ${{ inputs.tag || github.ref_name }}
+  PLATFORMIO_VERSION: "6.1.19"
+  PYTHONUTF8: "1"
+
+jobs:
+  check:
+    name: Check the tag
+    runs-on: ubuntu-latest
+    steps:
+      # The full history is for the "tag is on master" check.
+      - uses: actions/checkout@v7
+        with:
+          ref: refs/tags/${{ env.TAG }}
+          fetch-depth: 0
+          submodules: recursive
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: Check the upstream platforms and the changelog
+        run: python tools/check_upstream.py --online
+
+      - name: Check the version and the branch
+        if: ${{ !contains(env.TAG, '-rc.') }}
+        run: |
+          python .github/scripts/release_check.py "$TAG" --notes "$RUNNER_TEMP/notes.md"
+          git merge-base --is-ancestor HEAD origin/master || { echo "::error::$TAG is not on master."; exit 1; }
+
+      - uses: actions/upload-artifact@v7
+        if: ${{ !contains(env.TAG, '-rc.') }}
+        with:
+          name: release-notes
+          path: ${{ runner.temp }}/notes.md
+          if-no-files-found: error
+          retention-days: 7
+
+  clean-install:
+    name: Clean install, ${{ matrix.upstream.name }} (${{ matrix.os }})
+    needs: check
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-15-intel, macos-15]
+        upstream:
+          - name: nrf52
+            boards: rak4630 rak4631 rak3401
+          - name: esp32
+            boards: rak11200
+          - name: esp32s3
+            boards: rak3112 rak3312
+          - name: rp2040
+            boards: rak11300 rak11310
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    env:
+      BOARDS: ${{ matrix.upstream.boards }}
+    steps:
+      # Only the example comes from this checkout, which has no submodules. The
+      # platform is installed from the tag on GitHub, as users install it.
+      - uses: actions/checkout@v7
+        with:
+          ref: refs/tags/${{ env.TAG }}
+
+      - name: Turn Windows long paths off
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: Set-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Control\FileSystem' -Name LongPathsEnabled -Value 0 -Type DWord
+
+      - uses: ./.github/actions/setup-pio
+        with:
+          platformio-version: ${{ env.PLATFORMIO_VERSION }}
+
+      - name: Build from the tag
+        run: |
+          cp -R examples/lorawan-otaa "$RUNNER_TEMP/lorawan-otaa"
+          cd "$RUNNER_TEMP/lorawan-otaa"
+          sed -e "s|^platform *=.*|platform = https://github.com/$GITHUB_REPOSITORY.git#$TAG|" platformio.ini > new.ini
+          mv new.ini platformio.ini
+          grep "^platform" platformio.ini
+          envs=()
+          for board in $BOARDS; do envs+=(-e "$board"); done
+          pio run "${envs[@]}"
+
+  draft:
+    name: Create the draft release
+    needs: [check, clean-install]
+    if: github.event_name == 'push' && !contains(github.ref_name, '-rc.')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: release-notes
+          path: ${{ runner.temp }}
+
+      - name: Create the draft
+        run: |
+          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --draft --verify-tag \
+            --title "$TAG" --notes-file "$RUNNER_TEMP/notes.md"
+          echo "Draft release **$TAG** created. Review the notes, then publish it." >> "$GITHUB_STEP_SUMMARY"

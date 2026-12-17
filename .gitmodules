@@ -1,0 +1,16 @@
+[submodule "upstream/nordicnrf52"]
+	path = upstream/nordicnrf52
+	url = https://github.com/platformio/platform-nordicnrf52.git
+	shallow = true
+[submodule "upstream/espressif32-arduino2"]
+	path = upstream/espressif32-arduino2
+	url = https://github.com/platformio/platform-espressif32.git
+	shallow = true
+[submodule "upstream/espressif32-arduino3"]
+	path = upstream/espressif32-arduino3
+	url = https://github.com/platformio/platform-espressif32.git
+	shallow = true
+[submodule "upstream/raspberrypi"]
+	path = upstream/raspberrypi
+	url = https://github.com/maxgerhardt/platform-raspberrypi.git
+	shallow = true

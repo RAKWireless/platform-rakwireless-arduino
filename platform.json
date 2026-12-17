@@ -1,0 +1,26 @@
+{
+  "name": "rakwireless-arduino",
+  "title": "RAKwireless Arduino",
+  "description": "RAKwireless WisBlock Cores and WisDuo modules with the Arduino framework (nRF52840, ESP32, ESP32-S3, RP2040)",
+  "homepage": "https://github.com/RAKWireless/platform-rakwireless-arduino",
+  "license": "Apache-2.0",
+  "keywords": [
+    "dev-platform",
+    "RAKwireless",
+    "WisBlock",
+    "WisDuo",
+    "LoRa"
+  ],
+  "engines": {
+    "platformio": "^6"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/RAKWireless/platform-rakwireless-arduino.git"
+  },
+  "version": "1.0.0",
+  "frameworks": {
+    "arduino": {}
+  },
+  "packages": {}
+}

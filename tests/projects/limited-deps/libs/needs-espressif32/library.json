@@ -1,0 +1,14 @@
+{
+  "name": "needs-espressif32",
+  "version": "1.0.0",
+  "frameworks": "arduino",
+  "platforms": "*",
+  "dependencies": [
+    {
+      "owner": "bblanchon",
+      "name": "ArduinoJson",
+      "version": "^7.0.0",
+      "platforms": "espressif32"
+    }
+  ]
+}

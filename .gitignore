@@ -1,0 +1,18 @@
+# General
+.*
+!.gitattributes
+!.gitignore
+!.gitmodules
+!.github
+
+# PlatformIO
+.pio/
+
+# Editors
+*.swp
+*.swo
+*~
+
+# Python
+__pycache__/
+*.py[cod]

@@ -1,0 +1,271 @@
+name: CI
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+  workflow_dispatch:
+  schedule:
+    # Weekly, with the latest PlatformIO Core (see PLATFORMIO_VERSION).
+    - cron: "0 6 * * 1"
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  # Pushes and pull requests use the PlatformIO Core release the platform is
+  # tested with. The weekly run takes the latest one: the platform relies on
+  # Core's internals, so a Core release that breaks it has to show up there.
+  PLATFORMIO_VERSION: ${{ github.event_name == 'schedule' && 'latest' || '6.1.19' }}
+  PYTHONUTF8: "1"
+
+jobs:
+  tests:
+    name: Unit tests (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-15-intel, macos-15]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: recursive
+
+      - uses: ./.github/actions/setup-pio
+        with:
+          platformio-version: ${{ env.PLATFORMIO_VERSION }}
+
+      - name: Check the upstream platforms and the changelog
+        run: python tools/check_upstream.py --online
+
+      - name: Run the unit tests
+        shell: bash
+        env:
+          RAK_ARDUINO_NETWORK_TESTS: "1"
+          RUNNER_LABEL: ${{ matrix.os }}
+        run: python .github/scripts/run_tests.py --title "Unit tests on $RUNNER_LABEL"
+
+  # One job per system and upstream platform: each upstream platform brings a
+  # toolchain and framework of 0.5 to 5 GB, too much for one runner to hold.
+  build:
+    name: ${{ matrix.upstream.name }} (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-15-intel, macos-15]
+        upstream:
+          - name: nrf52
+            boards: rak4630 rak4631 rak3401
+            pins: serial_buffer
+          - name: esp32
+            boards: rak11200
+          - name: esp32s3
+            boards: rak3112 rak3312
+          - name: rp2040
+            boards: rak11300 rak11310
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    env:
+      BOARDS: ${{ matrix.upstream.boards }}
+      PINS_EXTRA: ${{ matrix.upstream.pins }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: recursive
+
+      # As on a new Windows installation. Processes started after this step
+      # see the setting.
+      - name: Turn Windows long paths off
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: Set-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Control\FileSystem' -Name LongPathsEnabled -Value 0 -Type DWord
+
+      - uses: ./.github/actions/setup-pio
+        with:
+          platformio-version: ${{ env.PLATFORMIO_VERSION }}
+          cache: ${{ matrix.upstream.name }}
+
+      - name: Build the examples and the pin checks
+        run: |
+          envs=()
+          for board in $BOARDS; do envs+=(-e "$board"); done
+          pio run -d examples/lorawan-otaa "${envs[@]}"
+          pio run -d examples/pin-check "${envs[@]}"
+          for extra in $PINS_EXTRA; do envs+=(-e "$extra"); done
+          pio run -d tests/projects/pins "${envs[@]}" 2>&1 | tee "$RUNNER_TEMP/pins.log"
+          if grep "redefined" "$RUNNER_TEMP/pins.log"; then
+            echo "::error::A board setting is defined twice."
+            exit 1
+          fi
+
+      - name: Run the other commands for each board
+        run: |
+          pio boards --installed rak
+          for board in $BOARDS; do
+            pio pkg list -d examples/pin-check -e "$board"
+            pio project metadata -d examples/pin-check -e "$board" --json-output > "$RUNNER_TEMP/metadata.json"
+            python .github/scripts/check_metadata.py "$board" "$RUNNER_TEMP/metadata.json"
+            mkdir -p "$RUNNER_TEMP/ide-$board"
+            cp -R examples/pin-check/src "$RUNNER_TEMP/ide-$board/"
+            workspace=$(python -c 'import os, pathlib; print(pathlib.Path(os.environ["GITHUB_WORKSPACE"]).as_posix())')
+            printf '[env:%s]\nplatform = symlink://%s\nboard = %s\nframework = arduino\nbuild_flags = -D BOARD_NAME=\\"x\\"\n' \
+              "$board" "$workspace" "$board" > "$RUNNER_TEMP/ide-$board/platformio.ini"
+            pio project init -d "$RUNNER_TEMP/ide-$board" --ide vscode
+            test -f "$RUNNER_TEMP/ide-$board/.vscode/c_cpp_properties.json"
+          done
+
+      # The framework has a weak initVariant() that does nothing. Ours, which
+      # sets up the LEDs, has to replace it.
+      - name: Check that the nRF52 variant is linked in
+        if: runner.os == 'Linux' && matrix.upstream.name == 'nrf52'
+        run: |
+          nm=$(echo ~/.platformio/packages/toolchain-gccarmnoneeabi*/bin/arm-none-eabi-nm)
+          for board in $BOARDS; do
+            "$nm" "examples/pin-check/.pio/build/$board/firmware.elf" | grep " T _Z11initVariantv"
+          done
+
+  # Boards built one after another in one PlatformIO process must not affect
+  # each other.
+  together:
+    name: Built together or alone
+    runs-on: ubuntu-latest
+    env:
+      # Arduino-ESP32 compiles the build time into its debug report.
+      SOURCE_DATE_EPOCH: "1700000000"
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: recursive
+
+      - uses: ./.github/actions/setup-pio
+        with:
+          platformio-version: ${{ env.PLATFORMIO_VERSION }}
+
+      - name: Compare the images
+        run: |
+          boards="rak4631 rak11200 rak3312 rak11310"
+          envs=()
+          for board in $boards; do envs+=(-e "$board"); done
+          images() {
+            (cd examples/lorawan-otaa/.pio/build && find . -name 'firmware.bin' -o -name 'firmware.hex' -o -name 'firmware.uf2' | sort | xargs sha256sum)
+          }
+          pio run -d examples/lorawan-otaa "${envs[@]}"
+          images | tee "$RUNNER_TEMP/together.txt"
+          rm -rf examples/lorawan-otaa/.pio/build
+          for board in $boards; do pio run -d examples/lorawan-otaa -e "$board"; done
+          images > "$RUNNER_TEMP/alone.txt"
+          diff "$RUNNER_TEMP/together.txt" "$RUNNER_TEMP/alone.txt"
+
+  rak-sketches:
+    name: RAK's sketches (${{ matrix.upstream.name }})
+    strategy:
+      fail-fast: false
+      matrix:
+        upstream:
+          - name: nrf52
+            boards: --board rak4631 --board rak3401
+          - name: esp32
+            boards: --board rak11200
+          - name: esp32s3
+            boards: --board rak3112 --board rak3312
+          - name: rp2040
+            boards: --board rak11310
+    runs-on: ubuntu-latest
+    env:
+      BOARDS: ${{ matrix.upstream.boards }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: recursive
+
+      - uses: ./.github/actions/setup-pio
+        with:
+          platformio-version: ${{ env.PLATFORMIO_VERSION }}
+          cache: ${{ matrix.upstream.name }}
+
+      # Pushes and pull requests use the commit the sketches were last checked
+      # with, so that a change at RAK cannot fail them. The weekly run and one
+      # started by hand take the latest: an empty commit means the default branch.
+      - name: Choose the commit of RAK's examples
+        id: wisblock
+        env:
+          LATEST: ${{ github.event_name != 'push' && github.event_name != 'pull_request' }}
+        run: |
+          commit=""
+          if [ "$LATEST" != true ]; then
+            commit=$(python -c 'import sys; sys.path.insert(0, "tools"); import rak_sketches; print(rak_sketches.WISBLOCK_COMMIT)')
+          fi
+          echo "commit=$commit" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/checkout@v7
+        with:
+          repository: RAKWireless/WisBlock
+          ref: ${{ steps.wisblock.outputs.commit }}
+          path: wisblock
+          sparse-checkout: |
+            examples/RAK11200
+            examples/RAK11300
+            examples/RAK3112
+            PlatformIO
+
+      - name: Build them
+        run: |
+          git -C wisblock log -1 --format='WisBlock %H of %cs'
+          read -ra boards <<< "$BOARDS"
+          python tools/rak_sketches.py --wisblock wisblock --out "$RUNNER_TEMP/sketches" "${boards[@]}"
+
+  # Fails when RAK changes the board files that some of ours come from, so that
+  # somebody compares them. It does not mean that anything here is broken.
+  rak-boards:
+    name: RAK's board files
+    if: github.event_name != 'push' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Compare them with the recorded commits
+        run: python3 tools/check_rak_boards.py
+
+  # Shows early what the next upstream versions will bring. It may fail without
+  # failing the run. The RAK11200 is left out: it stays on an older release.
+  latest-upstream:
+    name: Latest upstream (${{ matrix.upstream.name }})
+    if: github.event_name != 'push' && github.event_name != 'pull_request'
+    continue-on-error: true
+    strategy:
+      fail-fast: false
+      matrix:
+        upstream:
+          - name: nordicnrf52
+            board: rak4631
+          - name: espressif32-arduino3
+            board: rak3312
+          - name: raspberrypi
+            board: rak11310
+    runs-on: ubuntu-latest
+    env:
+      UPSTREAM: ${{ matrix.upstream.name }}
+      BOARD: ${{ matrix.upstream.board }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: recursive
+
+      - uses: ./.github/actions/setup-pio
+        with:
+          platformio-version: latest
+
+      - name: Build with the latest upstream commit
+        run: |
+          git submodule update --remote "upstream/$UPSTREAM"
+          git -C "upstream/$UPSTREAM" submodule update --init --recursive
+          git -C "upstream/$UPSTREAM" log -1 --format='%h %cs %s'
+          pio run -d examples/lorawan-otaa -e "$BOARD"
+          pio run -d tests/projects/pins -e "$BOARD"
