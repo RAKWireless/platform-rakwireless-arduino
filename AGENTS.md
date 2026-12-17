@@ -30,7 +30,8 @@ python tools/rak_sketches.py --wisblock <clone> --out <folder>
 ```
 platform.json     manifest; "packages" is empty because the upstream manifest replaces it
 platform.py       picks and becomes the upstream platform
-boards/           one file per product; "rak.upstream" names the folder under upstream/
+boards/           one file per product; "rak.upstream" names the folder under upstream/, and
+                  "rak.packages" replaces the source of one of its packages
 variants/         pin definitions, found through build.variants_dir
 monitor/          passes on the ESP32 exception decoder of the upstream platform
 upstream/         the pinned upstream platforms (Git submodules, some with nested ones)
@@ -64,7 +65,10 @@ The weekly CI run uses the latest PlatformIO Core to notice a change in any of t
   versions" list in `CHANGELOG.md` updated and `tools/rak_sketches.py` run.
 - **Board ids are public**: never rename or remove one. A module and the WisBlock Core built on it
   have separate ids and share a variant.
-- **No libraries and no BSP** are shipped with the platform.
+- **No libraries and no BSP** are shipped with the platform. The `_mbed` boards need RAK's own core:
+  their board files give its Git URL and tag, and PlatformIO downloads it.
+- **The `_mbed` boards are for existing sketches.** Mbed is no longer supported by Arm, so new work
+  goes to the arduino-pico boards.
 - **Pin values come from RAK's datasheets and schematics.** The expected values in
   `tests/projects/pins` are written from those, not copied from `variants/`.
 - **Variants build on the core's own** where it has one (RAK3112, RAK11300): include it, then add the
@@ -82,12 +86,14 @@ The weekly CI run uses the latest PlatformIO Core to notice a change in any of t
 ## When RAK's repositories change
 
 Nothing here reads them when a user installs or builds, so a change there reaches users only through
-a release of this platform. Three kinds of files matter:
+a release of this platform. What matters:
 
 - **Board files in [WisBlock](https://github.com/RAKWireless/WisBlock)**, under
   `PlatformIO/RAK_PATCH_V2/rakwireless`: the RAK11200 variant comes from there.
 - **Board files in [RAK-nRF52-Arduino](https://github.com/RAKWireless/RAK-nRF52-Arduino)**: the
   RAK4630 variant comes from release 1.3.3.
+- **Releases of [RAK-RP-Arduino](https://github.com/RAKWireless/RAK-RP-Arduino)**: the `_mbed` boards
+  use the one whose tag is in their board files, pins included. Nothing watches for a new one.
 - **Examples in WisBlock**: `tools/rak_sketches.py` builds some of them.
 
 The weekly CI run fails when the board files differ from the recorded commits, or when a sketch no
@@ -98,6 +104,7 @@ are not affected. To see the board file changes, run `python tools/check_rak_boa
 |---|---|
 | A pin or board setting | Check it against the datasheet or schematic. If it is right, change `variants/` or `boards/`, the expected values in `tests/projects/pins` and `CHANGELOG.md`, run `examples/pin-check` on the board, and release. If it is wrong, tell RAK's maintainers. |
 | A new WisBlock Core or module | Add its board file, its variant if it needs one, and its environments in the examples, the tests and CI. Add it to `README.md` and `CHANGELOG.md`, run `examples/pin-check` on it, and release. |
+| A release of RAK-RP-Arduino | Change the tag in both `_mbed` board files, `README.md` and `CHANGELOG.md`, build the pin tests and sketches, run `examples/pin-check` on a board, and release. |
 | A sketch needs a newer Arduino core | Move that upstream version, as described under Conventions, and release. |
 | A sketch moved, or needs another library | Update the list in `tools/rak_sketches.py`. No release. |
 | Anything else | Nothing. |

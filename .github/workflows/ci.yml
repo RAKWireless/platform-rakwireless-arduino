@@ -67,7 +67,7 @@ jobs:
           - name: esp32s3
             boards: rak3112 rak3312
           - name: rp2040
-            boards: rak11300 rak11310
+            boards: rak11300 rak11310 rak11300_mbed rak11310_mbed
     runs-on: ${{ matrix.os }}
     defaults:
       run:
@@ -115,7 +115,7 @@ jobs:
             mkdir -p "$RUNNER_TEMP/ide-$board"
             cp -R examples/pin-check/src "$RUNNER_TEMP/ide-$board/"
             workspace=$(python -c 'import os, pathlib; print(pathlib.Path(os.environ["GITHUB_WORKSPACE"]).as_posix())')
-            printf '[env:%s]\nplatform = symlink://%s\nboard = %s\nframework = arduino\nbuild_flags = -D BOARD_NAME=\\"x\\"\n' \
+            printf '[env:%s]\nplatform = symlink://%s\nboard = %s\nframework = arduino\nbuild_flags = -D PIN_CHECK_BOARD=\\"x\\"\n' \
               "$board" "$workspace" "$board" > "$RUNNER_TEMP/ide-$board/platformio.ini"
             pio project init -d "$RUNNER_TEMP/ide-$board" --ide vscode
             test -f "$RUNNER_TEMP/ide-$board/.vscode/c_cpp_properties.json"
@@ -150,7 +150,7 @@ jobs:
 
       - name: Compare the images
         run: |
-          boards="rak4631 rak11200 rak3312 rak11310"
+          boards="rak4631 rak11200 rak3312 rak11310 rak11310_mbed"
           envs=()
           for board in $boards; do envs+=(-e "$board"); done
           images() {
@@ -176,7 +176,7 @@ jobs:
           - name: esp32s3
             boards: --board rak3112 --board rak3312
           - name: rp2040
-            boards: --board rak11310
+            boards: --board rak11310 --board rak11310_mbed
     runs-on: ubuntu-latest
     env:
       BOARDS: ${{ matrix.upstream.boards }}
@@ -213,6 +213,7 @@ jobs:
             examples/RAK11200
             examples/RAK11300
             examples/RAK3112
+            examples/WisBlock-Audio/RAK11300
             PlatformIO
 
       - name: Build them
@@ -236,7 +237,7 @@ jobs:
   # Shows early what the next upstream versions will bring. It may fail without
   # failing the run. The RAK11200 is left out: it stays on an older release.
   latest-upstream:
-    name: Latest upstream (${{ matrix.upstream.name }})
+    name: Latest upstream (${{ matrix.upstream.board }})
     if: github.event_name != 'push' && github.event_name != 'pull_request'
     continue-on-error: true
     strategy:
@@ -249,6 +250,8 @@ jobs:
             board: rak3312
           - name: raspberrypi
             board: rak11310
+          - name: raspberrypi
+            board: rak11310_mbed
     runs-on: ubuntu-latest
     env:
       UPSTREAM: ${{ matrix.upstream.name }}

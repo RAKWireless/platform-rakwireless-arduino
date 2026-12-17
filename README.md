@@ -26,7 +26,7 @@ For RUI3 firmware, use
 - [Git](https://git-scm.com/downloads), on Windows too: PlatformIO uses it to install the platform
 
 Everything else is downloaded on the first build. How much depends on the chip: about 0.6 GB on disk
-for the nRF52840, and 2 to 5 GB for the others.
+for the nRF52840 and the `_mbed` boards, and 2 to 5 GB for the others.
 
 ## Supported boards
 
@@ -40,9 +40,15 @@ for the nRF52840, and 2 to 5 GB for the others.
 | `rak3312` | [RAK3312 WisBlock Core (RAK3112)](https://docs.rakwireless.com/product-categories/wisblock/rak3312) | ESP32-S3 | Arduino-ESP32 3.3.12 |
 | `rak11300` | [RAK11300 WisDuo Module](https://docs.rakwireless.com/product-categories/wisduo/rak11300-module) | RP2040 | [arduino-pico](https://github.com/earlephilhower/arduino-pico) |
 | `rak11310` | [RAK11310 WisBlock Core (RAK11300)](https://docs.rakwireless.com/product-categories/wisblock/rak11310) | RP2040 | [arduino-pico](https://github.com/earlephilhower/arduino-pico) |
+| `rak11300_mbed` | RAK11300 WisDuo Module | RP2040 | [RAK's Mbed core](https://github.com/RAKWireless/RAK-RP-Arduino) 0.0.8 |
+| `rak11310_mbed` | RAK11310 WisBlock Core (RAK11300) | RP2040 | [RAK's Mbed core](https://github.com/RAKWireless/RAK-RP-Arduino) 0.0.8 |
 
 The two ESP32 chips use different Arduino-ESP32 releases because RAK's own examples and libraries do:
 those for the RAK11200 are written for 2.x, and those for the RAK3112 need 3.x.
+
+Use `rak11300` or `rak11310` for new RP2040 projects. The `_mbed` boards are the same hardware with
+the Mbed core of RAK's Arduino IDE package. They are for existing sketches that need it, such as
+those that include `mbed.h`, and for RAK's audio library. Arm stopped supporting Mbed in July 2026.
 
 The RAK3401 and RAK11200 have no LoRa radio of their own. They use a RAK13300 module in the IO slot
 of the base board.
@@ -77,7 +83,7 @@ These were lines to add to `platformio.ini` before, and are now part of the boar
 |---|---|
 | nRF52840 | Serial receive buffer of 256 bytes, as in RAK's Arduino IDE package (Adafruit's default is 64) |
 | ESP32 and ESP32-S3 | PSRAM on, and the `huge_app.csv` partition table: 3 MB for the application and no second slot for OTA updates |
-| RP2040 | FreeRTOS on, which RAK's LoRa libraries need |
+| RP2040 with arduino-pico | FreeRTOS on, which RAK's LoRa libraries need |
 
 To use another partition table, set `board_build.partitions` in your project.
 
@@ -110,7 +116,8 @@ If your project has a `rakwireless` folder from the
 6. Delete `board_build.partitions = huge_app.csv`, which is now the default.
 
 If you ran the older RAK_PATCH script, it changed the platforms inside PlatformIO's own folder. This
-platform does not use those, so nothing needs undoing.
+platform does not use those, so nothing needs undoing. Its `rak11300` board used the Mbed core, so
+those projects need `rak11300_mbed` or `rak11310_mbed` here.
 
 ## Known limits
 
@@ -121,10 +128,15 @@ platform does not use those, so nothing needs undoing.
 - **RAK's WisBlockLoRaWAN library needs `lib_ldf_mode = chain+` on the RAK11300 and RAK11310.** Add
   it to the environment in `platformio.ini`. Without it PlatformIO also builds a library of the core
   that does not support these boards, and fails.
-- **Some RAK11300 examples need changes.** Many in the WisBlock repository are written for the Mbed
-  core of RAK's Arduino IDE package (they include `mbed.h`). This platform uses arduino-pico.
+- **RAK11300 code is written for one core or the other.** Examples that include `mbed.h` need a
+  `_mbed` board. Code that uses FreeRTOS needs `rak11300` or `rak11310`: the `LoRa-V2` and
+  RAK_PATCH_V2 examples, WisBlockLoRaWAN and WisBlock-API-V2.
+- **The flash usage shown for the `_mbed` boards is far too low.** The linker script of that core
+  keeps most of the program in sections that PlatformIO does not count. An image that does not fit
+  still fails to link.
 - **WisBlock-API-V2 2.0.28 does not build for the RAK3112 and RAK3312.** It is written for
-  Arduino-ESP32 2.x, and these boards use 3.x. It builds for the other boards.
+  Arduino-ESP32 2.x, and these boards use 3.x. It builds for the other boards, except the `_mbed`
+  ones.
 - **`lib_compat_mode = strict` rejects RAK's LoRa library on the RP2040**, because the library does
   not list the `raspberrypi` platform. PlatformIO's default mode works.
 - **`pio debug` is untested.** It is left to the upstream platforms.
@@ -141,12 +153,15 @@ submodule and used without changes:
 | RAK3112, RAK3312 | [platformio/platform-espressif32](https://github.com/platformio/platform-espressif32) 8.0.0 |
 | RP2040 | [maxgerhardt/platform-raspberrypi](https://github.com/maxgerhardt/platform-raspberrypi) 1.20.0 |
 
+The `_mbed` boards also use the RP2040 platform, but PlatformIO downloads their core from
+[RAK-RP-Arduino](https://github.com/RAKWireless/RAK-RP-Arduino).
+
 This repository adds the board files, the pin definitions and the code in `platform.py` that picks
 the upstream platform for the selected board. Options documented for the upstream platforms
 (`upload_protocol`, `monitor_filters`, `board_build...`) work here too.
 
 To define a board of your own, copy one of the files in [`boards/`](boards) to your project's
-`boards` folder under a new name, and keep its `"rak": {"upstream": ...}` entry.
+`boards` folder under a new name, and keep its `"rak"` entry.
 
 ## Development
 

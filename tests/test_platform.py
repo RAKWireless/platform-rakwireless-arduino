@@ -32,6 +32,10 @@ NRF52 = ("nordicnrf52", "nordicnrf52", "rak4630",
           "tool-sreccat", "toolchain-gccarmnoneeabi"})
 ESP32S3 = ("espressif32-arduino3", "espressif32", "rak3112", {"framework-arduinoespressif32"})
 RP2040 = ("raspberrypi", "raspberrypi", "rak11300", {"framework-arduinopico"})
+MBED = ("raspberrypi", "raspberrypi", "WisBlock_RAK11300_Board",
+        {"framework-arduino-mbed", "toolchain-gccarmnoneeabi"})
+# RAK's Mbed core brings the pins itself.
+VARIANTS_IN_THE_CORE = {"WisBlock_RAK11300_Board"}
 BOARDS = {
     "rak4630": NRF52,
     "rak4631": NRF52,
@@ -42,6 +46,8 @@ BOARDS = {
     "rak3312": ESP32S3,
     "rak11300": RP2040,
     "rak11310": RP2040,
+    "rak11300_mbed": MBED,
+    "rak11310_mbed": MBED,
 }
 
 
@@ -89,9 +95,10 @@ class BoardFiles(unittest.TestCase):
             with self.subTest(board=board):
                 with open(os.path.join(ROOT, "boards", board + ".json"), encoding="utf-8") as f:
                     data = json.load(f)
-                self.assertEqual(data["rak"], {"upstream": folder})
+                self.assertEqual(data["rak"]["upstream"], folder)
                 self.assertEqual(data["build"]["variant"], variant)
-                self.assertTrue(os.path.isdir(os.path.join(ROOT, "variants", variant)))
+                self.assertNotEqual(os.path.isdir(os.path.join(ROOT, "variants", variant)),
+                                    variant in VARIANTS_IN_THE_CORE)
                 self.assertEqual(data["frameworks"], ["arduino"])
 
     def test_the_readme_lists_every_board(self):
@@ -104,7 +111,7 @@ class BoardFiles(unittest.TestCase):
 class Selection(unittest.TestCase):
 
     def check(self, platform, board):
-        folder, name, _, packages = BOARDS[board]
+        folder, name, variant, packages = BOARDS[board]
         upstream = os.path.join(ROOT, "upstream", folder)
         self.assertEqual(platform.name, name)
         self.assertEqual(platform.get_build_script(), os.path.join(upstream, "builder", "main.py"))
@@ -112,11 +119,12 @@ class Selection(unittest.TestCase):
             self.assertEqual(platform.version, json.load(f)["version"])
         self.assertLessEqual(packages, required(platform))
         others = {"framework-arduinoadafruitnrf52", "framework-arduinoespressif32",
-                  "framework-arduinopico"} - packages
+                  "framework-arduinopico", "framework-arduino-mbed"} - packages
         self.assertFalse(others & required(platform))
         config = platform.board_config(board)
         self.assertEqual(config.get("platform"), name)
-        self.assertEqual(config.get("build.variants_dir"), os.path.join(ROOT, "variants"))
+        self.assertEqual(config.get("build.variants_dir", None),
+                         None if variant in VARIANTS_IN_THE_CORE else os.path.join(ROOT, "variants"))
 
     def test_every_board_becomes_its_upstream_platform(self):
         with project(ini_for(*BOARDS)):
@@ -125,7 +133,8 @@ class Selection(unittest.TestCase):
                     self.check(PlatformFactory.from_env(board), board)
 
     def test_switching_back_and_forth_leaves_nothing_behind(self):
-        order = ["rak4631", "rak3312", "rak11310", "rak11200", "rak4631", "rak11200", "rak3312"]
+        order = ["rak4631", "rak3312", "rak11310", "rak11310_mbed", "rak11200", "rak11310", "rak4631",
+                 "rak11200", "rak3312"]
         with project(ini_for(*BOARDS)):
             kept = [(board, PlatformFactory.from_env(board)) for board in order]
             for board, platform in kept:
@@ -145,8 +154,25 @@ class Selection(unittest.TestCase):
         with project(ini_for(*BOARDS)):
             for board, expected in (("rak4631", {"rak4630", "rak4631", "rak3401"}),
                                     ("rak11200", {"rak11200"}),
-                                    ("rak3112", {"rak3112", "rak3312"})):
+                                    ("rak3112", {"rak3112", "rak3312"}),
+                                    ("rak11310", {"rak11300", "rak11310", "rak11300_mbed",
+                                                  "rak11310_mbed"})):
                 self.assertEqual(set(PlatformFactory.from_env(board).get_boards()), expected)
+
+    def test_the_mbed_boards_use_the_core_of_rak(self):
+        def core(board):
+            return PlatformFactory.from_env(board).get_package_spec("framework-arduino-mbed")
+
+        with project(ini_for("rak11300_mbed", "rak11310_mbed", "rak11310")):
+            for board in ("rak11300_mbed", "rak11310_mbed"):
+                self.assertRegex(core(board).uri, r"github\.com/RAKWireless/RAK-RP-Arduino\.git#v[\d.]+$")
+            self.assertIsNone(core("rak11310").uri)
+
+    def test_a_project_can_replace_the_core(self):
+        own = "https://example.com/core.git#main"
+        with project(ini_for("rak11310_mbed") + "platform_packages = framework-arduino-mbed@" + own):
+            spec = PlatformFactory.from_env("rak11310_mbed").get_package_spec("framework-arduino-mbed")
+            self.assertTrue(spec.uri.endswith(own), spec.uri)
 
     def test_the_installed_package_is_found_by_its_folder(self):
         # `pio pkg list` fails otherwise.

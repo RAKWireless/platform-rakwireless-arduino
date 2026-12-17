@@ -113,7 +113,7 @@ CHECK(LORA_SX126X_BUSY, 48);
 #error "_VARIANT_RAK3112_ is missing"
 #endif
 
-#elif defined(BOARD_rak11300) || defined(BOARD_rak11310)
+#elif defined(BOARD_rak11300) || defined(BOARD_rak11310) || defined(BOARD_rak11300_mbed) || defined(BOARD_rak11310_mbed)
 CHECK(WB_IO1, 6);
 CHECK(WB_IO2, 22);
 CHECK(WB_IO3, 7);
@@ -124,23 +124,33 @@ CHECK(WB_A0, 26);
 CHECK(WB_A1, 27);
 CHECK(LED_GREEN, 23);
 CHECK(LED_BLUE, 24);
-CHECK(PIN_WIRE0_SDA, 2);
-CHECK(PIN_WIRE0_SCL, 3);
-CHECK(PIN_WIRE1_SDA, 20);
-CHECK(PIN_WIRE1_SCL, 21);
 CHECK(PIN_SERIAL1_TX, 0);
 CHECK(PIN_SERIAL1_RX, 1);
 CHECK(PIN_SERIAL2_TX, 4);
 CHECK(PIN_SERIAL2_RX, 5);
-CHECK(PIN_SPI0_MISO, 16);
-CHECK(PIN_SPI0_MOSI, 19);
-CHECK(PIN_SPI0_SCK, 18);
-CHECK(PIN_SPI0_SS, 17);
+CHECK(MISO, 16);
+CHECK(MOSI, 19);
+CHECK(SCK, 18);
+CHECK(SS, 17);
 #ifndef _VARIANT_RAK11300_
 #error "_VARIANT_RAK11300_ is missing"
 #endif
+#if defined(BOARD_rak11300_mbed) || defined(BOARD_rak11310_mbed)
+CHECK(PIN_WIRE_SDA, 2);
+CHECK(PIN_WIRE_SCL, 3);
+CHECK(PIN_WIRE_SDA1, 20);
+CHECK(PIN_WIRE_SCL1, 21);
+#ifndef ARDUINO_ARCH_MBED
+#error "this board should use the Mbed core"
+#endif
+#else
+CHECK(PIN_WIRE0_SDA, 2);
+CHECK(PIN_WIRE0_SCL, 3);
+CHECK(PIN_WIRE1_SDA, 20);
+CHECK(PIN_WIRE1_SCL, 21);
 #ifndef __FREERTOS
 #error "FreeRTOS is off; RAK's LoRa library needs it"
+#endif
 #endif
 
 #else

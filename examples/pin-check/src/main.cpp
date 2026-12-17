@@ -44,7 +44,7 @@ void setup()
 void loop()
 {
 	static uint32_t round = 0;
-	Serial.print("pin-check on " BOARD_NAME ", round ");
+	Serial.print("pin-check on " PIN_CHECK_BOARD ", round ");
 	Serial.println(++round);
 
 	for (size_t i = 0; i < pin_count; i++)

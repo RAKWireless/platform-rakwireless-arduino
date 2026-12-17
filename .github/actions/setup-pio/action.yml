@@ -38,4 +38,4 @@ runs:
       uses: actions/cache@v6
       with:
         path: ~/.platformio/packages
-        key: pio-${{ runner.os }}-${{ runner.arch }}-${{ inputs.cache }}-${{ hashFiles('upstream/*/platform.json') }}
+        key: pio-${{ runner.os }}-${{ runner.arch }}-${{ inputs.cache }}-${{ hashFiles('upstream/*/platform.json', 'boards/*.json') }}

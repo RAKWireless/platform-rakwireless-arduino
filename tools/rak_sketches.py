@@ -25,6 +25,7 @@ LORA = "beegee-tokyo/SX126x-Arduino"
 MAX3010X = "sparkfun/SparkFun MAX3010x Pulse and Proximity Sensor Library"
 NIMBLE = "h2zero/NimBLE-Arduino"
 OTAA = "PlatformIO/RAK_PATCH_V2/examples/WisBlock-LoRaWAN-OTAA/src"
+AUDIO = "rakwireless/RAKwireless-Audio-library"
 LORAWAN = "beegee-tokyo/WisBlockLoRaWAN"
 TIME = "paulstoffregen/Time"
 RAK11200 = "examples/RAK11200/"
@@ -51,6 +52,9 @@ SKETCHES = [
     ("rak3401", OTAA, [LORA]),
     ("rak11310", OTAA, [LORA]),
     ("rak11310", RAK11300 + "LoRa-V2/LoRaWAN_OTAA", [LORAWAN, TIME], "lib_ldf_mode = chain+"),
+    ("rak11310_mbed", RAK11300 + "LoRa/LoRaWAN/LoRaWAN_OTAA_ABP", [LORA]),
+    ("rak11310_mbed", RAK11300 + "LoRa/AT-Command/AT-Command", [LORA]),
+    ("rak11310_mbed", "examples/WisBlock-Audio/RAK11300/PDMSerialPlotter", [AUDIO]),
 ]
 
 
@@ -87,9 +91,9 @@ def main(argv=None):
         built = subprocess.run([args.pio, "run", "-d", folder], check=False).returncode == 0
         results.append((board, name, built))
 
-    print("\n%-10s %-35s %s" % ("board", "sketch", "result"))
+    print("\n%-13s %-35s %s" % ("board", "sketch", "result"))
     for board, name, built in results:
-        print("%-10s %-35s %s" % (board, name, "ok" if built else "FAILED"))
+        print("%-13s %-35s %s" % (board, name, "ok" if built else "FAILED"))
     return 0 if results and all(built for _, _, built in results) else 1
 
 

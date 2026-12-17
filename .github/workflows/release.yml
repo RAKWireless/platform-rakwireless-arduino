@@ -80,7 +80,7 @@ jobs:
           - name: esp32s3
             boards: rak3112 rak3312
           - name: rp2040
-            boards: rak11300 rak11310
+            boards: rak11300 rak11310 rak11300_mbed rak11310_mbed
     runs-on: ${{ matrix.os }}
     defaults:
       run:

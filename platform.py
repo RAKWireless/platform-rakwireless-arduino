@@ -130,7 +130,8 @@ class RakwirelessarduinoPlatform(PlatformBase):
             raise PlatformSetupError(
                 "Set `board` in [env:%s]. This platform has: %s"
                 % (self.project_env, ", ".join(board_ids())))
-        folder = self.board_config(board).get("rak.upstream", "")
+        config = self.board_config(board)
+        folder = config.get("rak.upstream", "")
         if not folder:
             raise PlatformSetupError(
                 "The board file of `%s` has no \"rak\": {\"upstream\": ...} key, which names the "
@@ -140,6 +141,10 @@ class RakwirelessarduinoPlatform(PlatformBase):
         self.__class__ = delegate_class(folder)
         self.manifest_path = os.path.join(UPSTREAM_DIR, folder, "platform.json")
         self._manifest = fs.load_json(self.manifest_path)
+        # A board can take a package from another place than the upstream
+        # platform does: the Mbed boards need RAK's own core.
+        for package, version in config.get("rak.packages", {}).items():
+            self._manifest["packages"][package]["version"] = version
         self._BOARDS_CACHE = {}
         os.environ[LAST_NAME_ENV] = self.name
         return self.configure_default_packages(options, targets)
