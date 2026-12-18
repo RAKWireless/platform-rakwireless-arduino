@@ -92,6 +92,18 @@ jobs:
           platformio-version: ${{ env.PLATFORMIO_VERSION }}
           cache: ${{ matrix.upstream.name }}
 
+      # On Windows, PlatformIO installs the platform from the projects'
+      # relative symlink://../.., then the build process cannot find it
+      # ("UnknownPlatform"). An absolute path with forward slashes works there.
+      - name: Point the projects at this checkout by an absolute path
+        if: runner.os == 'Windows'
+        run: |
+          workspace=$(python -c 'import os, pathlib; print(pathlib.Path(os.environ["GITHUB_WORKSPACE"]).as_posix())')
+          for ini in examples/*/platformio.ini tests/projects/*/platformio.ini; do
+            sed -i -E "s|^platform = symlink://(\.\./)*\.\.$|platform = symlink://$workspace|" "$ini"
+            grep -qx "platform = symlink://$workspace" "$ini" || { echo "::error::$ini: platform line not replaced"; exit 1; }
+          done
+
       - name: Build the examples and the pin checks
         run: |
           envs=()
@@ -156,6 +168,11 @@ jobs:
           images() {
             (cd examples/lorawan-otaa/.pio/build && find . -name 'firmware.bin' -o -name 'firmware.hex' -o -name 'firmware.uf2' | sort | xargs sha256sum)
           }
+          # Install everything before the first build. Arduino-ESP32 2.0.17 and
+          # 3.3.12 share a package name, so installing the newer one moves the
+          # older one to another folder. The file paths compiled into the
+          # RAK11200's image would then differ between the two builds.
+          pio pkg install -d examples/lorawan-otaa "${envs[@]}"
           pio run -d examples/lorawan-otaa "${envs[@]}"
           images | tee "$RUNNER_TEMP/together.txt"
           rm -rf examples/lorawan-otaa/.pio/build
