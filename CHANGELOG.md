@@ -5,7 +5,7 @@ All notable changes to the platform are listed here, newest first. The format fo
 [Semantic Versioning](https://semver.org/). Moving a board to a newer Arduino core that breaks
 existing sketches is a major version.
 
-## [1.0.0] - Unreleased
+## [1.0.0] - 2026-12-18
 
 ### Added
 
