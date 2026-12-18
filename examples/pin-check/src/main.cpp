@@ -32,6 +32,13 @@ static const size_t pin_count = sizeof(pins) / sizeof(pins[0]);
 void setup()
 {
 	Serial.begin(115200);
+#if defined(ARDUINO_ARCH_ESP32) && ARDUINO_USB_CDC_ON_BOOT && ARDUINO_USB_MODE
+	// On the ESP32-S3's own USB port, Arduino-ESP32 makes each print wait up
+	// to 2 s while a computer is connected but no program has the port open.
+	// That stretches every pin step from 1 s to over 10 s. Drop the output
+	// instead, so the pins keep their timing with or without a serial monitor.
+	Serial.setTxTimeoutMs(0);
+#endif
 	pinMode(LED_GREEN, OUTPUT);
 	pinMode(LED_BLUE, OUTPUT);
 	for (size_t i = 0; i < pin_count; i++)

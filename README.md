@@ -127,6 +127,10 @@ platform does not use those, so nothing needs undoing.
   Arduino-ESP32 2.x, and these boards use 3.x. It builds for the other boards.
 - **`lib_compat_mode = strict` rejects RAK's LoRa library on the RP2040**, because the library does
   not list the `raspberrypi` platform. PlatformIO's default mode works.
+- **On the RAK3112 and RAK3312, printing slows a sketch down while no serial monitor is open.** When
+  the USB port is connected to a computer but no program has it open, Arduino-ESP32 makes each
+  print wait up to 2 seconds. To drop the output instead, call `Serial.setTxTimeoutMs(0)` after
+  `Serial.begin()`.
 - **`pio debug` is untested.** It is left to the upstream platforms.
 
 ## How it works
