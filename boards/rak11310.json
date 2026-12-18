@@ -4,7 +4,8 @@
       "earlephilhower": {
         "boot2_source": "boot2_w25q16jvxq_4_padded_checksum.S",
         "usb_vid": "0x2E8A",
-        "usb_pid": "0x00C0"
+        "usb_pid": "0x00C0",
+        "usb_product": "RAK11310 WisBlock Core"
       }
     },
     "core": "earlephilhower",
