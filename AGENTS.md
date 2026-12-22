@@ -114,7 +114,8 @@ the workflow, so that has to be whoever looks after this. It also switches sched
 ## Releasing
 
 1. In `CHANGELOG.md`, give the version's section its date. Set the same version in `platform.json`,
-   and in the Git URLs of `README.md` and the examples.
+   and in the Git URLs of `README.md` and the examples. The release check refuses a tag that a Git
+   URL in `README.md` does not name.
 2. Push a tag `vX.Y.Z-rc.1`. `release.yml` installs the platform from that tag on clean Linux,
    Windows and macOS machines and builds every board.
 3. Tag `vX.Y.Z` on `master`. The same checks run again and create a draft release.

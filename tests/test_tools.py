@@ -4,6 +4,7 @@ the network, so it only runs with RAK_ARDUINO_NETWORK_TESTS=1.
 """
 
 import importlib.util
+import json
 import os
 import sys
 import unittest
@@ -95,6 +96,23 @@ class ReleaseCheck(unittest.TestCase):
         self.assertTrue(self.tool.check("v1.1.1", {"version": "1.1.0"}, CHANGELOG)[0])
         self.assertTrue(self.tool.check("v1.0.0", {"version": "1.0.0"}, CHANGELOG)[0])
         self.assertTrue(self.tool.check("v3.0.0", {"version": "3.0.0"}, CHANGELOG)[0])
+
+    def test_readme_git_urls_name_the_tag(self):
+        url = "platform = https://github.com/RAKWireless/platform-rakwireless-arduino.git#%s\n"
+        self.assertEqual(self.tool.check_readme("v1.1.0", url % "v1.1.0"), [])
+        errors = self.tool.check_readme("v1.1.0", url % "v1.1.0" + "\n" + url % "v1.0.0")
+        self.assertEqual(errors, ["README.md line 3 installs v1.0.0, not v1.1.0"])
+
+    def test_readme_without_a_git_url_of_this_platform(self):
+        rui3 = "platform = https://github.com/RAKWireless/platform-rakwireless-rui3.git#v1.1.0\n"
+        self.assertEqual(self.tool.check_readme("v1.1.0", rui3),
+                         ["README.md has no Git URL pinned to v1.1.0"])
+
+    def test_repository_readme_names_the_current_version(self):
+        with open(os.path.join(ROOT, "platform.json"), encoding="utf-8") as f:
+            version = json.load(f)["version"]
+        with open(os.path.join(ROOT, "README.md"), encoding="utf-8") as f:
+            self.assertEqual(self.tool.check_readme("v" + version, f.read()), [])
 
 
 if __name__ == "__main__":
