@@ -1,6 +1,8 @@
 # RAKwireless Arduino platform for PlatformIO
 
 [![CI](https://github.com/RAKWireless/platform-rakwireless-arduino/actions/workflows/ci.yml/badge.svg)](https://github.com/RAKWireless/platform-rakwireless-arduino/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/RAKWireless/platform-rakwireless-arduino?filter=v*&sort=semver)](https://github.com/RAKWireless/platform-rakwireless-arduino/releases)
+[![License](https://img.shields.io/github/license/RAKWireless/platform-rakwireless-arduino)](LICENSE)
 
 Build and upload Arduino sketches for RAKwireless WisBlock Cores and WisDuo modules with
 [PlatformIO](https://platformio.org). One platform covers every chip:
@@ -47,6 +49,11 @@ those for the RAK11200 are written for 2.x, and those for the RAK3112 need 3.x.
 The RAK3401 and RAK11200 have no LoRa radio of their own. They use a RAK13300 module in the IO slot
 of the base board.
 
+The `rak4630`, `rak4631` and `rak3401` boards are in
+[platform-rakwireless-rui3](https://github.com/RAKWireless/platform-rakwireless-rui3) too, under the
+same names. The `platform` line of the environment decides whether they run the Adafruit nRF52 core
+or RUI3.
+
 ## Examples
 
 - [`examples/lorawan-otaa`](examples/lorawan-otaa) joins a LoRaWAN network and sends an uplink every
@@ -68,6 +75,18 @@ board = rak4631
 [env:rak3312]
 board = rak3312
 ```
+
+## Serial monitor
+
+The examples print at 115200 baud and set the monitor to match:
+
+```ini
+monitor_speed = 115200
+```
+
+Without it, `pio device monitor` opens at PlatformIO's default of 9600 baud. Boards with native USB
+(nRF52840, ESP32-S3, RP2040) show the output anyway, but the RAK11200's ESP32 has no USB of its own
+and reaches the computer through a USB-UART bridge, which then shows garbage.
 
 ## What the board files set
 
@@ -114,24 +133,24 @@ platform does not use those, so nothing needs undoing.
 
 ## Known limits
 
-- **Install by Git URL only.** The source archives that GitHub attaches to releases leave out the
-  Git submodules this platform is made of.
-- **RAK4631 audio is not supported yet.** RAK's audio library expects I2S and PDM drivers that only
+- The platform installs by Git URL only: the source archives that GitHub attaches to releases leave
+  out the Git submodules it is made of.
+- RAK4631 audio is not supported yet: RAK's audio library expects I2S and PDM drivers that only
   RAK's Arduino IDE package has.
-- **RAK's WisBlockLoRaWAN library needs `lib_ldf_mode = chain+` on the RAK11300 and RAK11310.** Add
-  it to the environment in `platformio.ini`. Without it PlatformIO also builds a library of the core
+- RAK's WisBlockLoRaWAN library needs `lib_ldf_mode = chain+` on the RAK11300 and RAK11310. Add it
+  to the environment in `platformio.ini`. Without it PlatformIO also builds a library of the core
   that does not support these boards, and fails.
-- **Some RAK11300 examples need changes.** Many in the WisBlock repository are written for the Mbed
-  core of RAK's Arduino IDE package (they include `mbed.h`). This platform uses arduino-pico.
-- **WisBlock-API-V2 2.0.28 does not build for the RAK3112 and RAK3312.** It is written for
+- Some RAK11300 examples need changes. Many in the WisBlock repository are written for the Mbed core
+  of RAK's Arduino IDE package (they include `mbed.h`). This platform uses arduino-pico.
+- WisBlock-API-V2 2.0.28 does not build for the RAK3112 and RAK3312. It is written for
   Arduino-ESP32 2.x, and these boards use 3.x. It builds for the other boards.
-- **`lib_compat_mode = strict` rejects RAK's LoRa library on the RP2040**, because the library does
-  not list the `raspberrypi` platform. PlatformIO's default mode works.
-- **On the RAK3112 and RAK3312, printing slows a sketch down while no serial monitor is open.** When
-  the USB port is connected to a computer but no program has it open, Arduino-ESP32 makes each
-  print wait up to 2 seconds. To drop the output instead, call `Serial.setTxTimeoutMs(0)` after
+- `lib_compat_mode = strict` rejects RAK's LoRa library on the RP2040, because the library does not
+  list the `raspberrypi` platform. PlatformIO's default mode works.
+- On the RAK3112 and RAK3312, printing slows a sketch down while no serial monitor is open. When the
+  USB port is connected to a computer but no program has it open, Arduino-ESP32 makes each print
+  wait up to 2 seconds. To drop the output instead, call `Serial.setTxTimeoutMs(0)` after
   `Serial.begin()`.
-- **`pio debug` is untested.** It is left to the upstream platforms.
+- `pio debug` is untested. It is left to the upstream platforms.
 
 ## How it works
 
